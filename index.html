@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Advent Calendar</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #050508;
+      color: #f1f5f9;
+      font-family: "Consolas", "Courier New", monospace;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .app {
+      width: 100%;
+      max-width: 780px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 4px 2px;
+    }
+    .title {
+      font-size: 1.05rem;
+      font-weight: bold;
+      color: #f8fafc;
+      direction: ltr;
+    }
+    .controls {
+      display: flex;
+      gap: 6px;
+    }
+    button {
+      background: #111827;
+      color: #e5e7eb;
+      border: 1px solid #1f2937;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    button:hover {
+      background: #1f2937;
+      color: #fff;
+    }
+    .canvas-wrap {
+      border: 2px solid #2563eb;
+      background: #030305;
+      border-radius: 6px;
+      overflow: hidden;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .caption {
+      text-align: center;
+      color: #cbd5e1;
+      font-size: 0.95rem;
+      padding: 4px;
+      min-height: 28px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="top-bar">
+      <div class="title" id="title">Day 1 - Heartbeat</div>
+      <div class="controls">
+        <button id="prevBtn">&lt; Prev</button>
+        <button id="nextBtn">Next &gt;</button>
+        <button id="autoBtn">Auto: ON</button>
+      </div>
+    </div>
+
+    <div class="canvas-wrap">
+      <canvas id="canvas"></canvas>
+    </div>
+
+    <div class="caption" id="caption"></div>
+  </div>
+
+  <script>
+    const DAYS = [
+      {
+        title: "Day 1 - Heartbeat",
+        mode: "heart",
+        colors: ["#ff4d6d", "#4ea8de", "#52b788", "#ffd166", "#c77dff"],
+        caption: "Every day with you is a favorite memory."
+      },
+      {
+        title: "Day 2 - I Love You",
+        mode: "phrases",
+        colors: ["#ff758f", "#ff4d6d", "#ffb3c1", "#ff8fa3"],
+        phrases: [
+          "I love you", "Je t'aime", "Te amo", "Ti amo",
+          "Ich liebe dich", "愛してる", "사랑해", "بحبك",
+          "Mahal kita", "Ik hou van jou", "Kocham cię", "Eu te amo"
+        ],
+        caption: "In every language, it's still you."
+      },
+      {
+        title: "Day 3 - Locket",
+        mode: "locket",
+        colors: ["#f8f9fa", "#ffd166", "#ff4d6d"],
+        caption: "Kept close, always."
+      },
+      {
+        title: "Day 4 - Matrix Love",
+        mode: "matrix",
+        colors: ["#00f5d4", "#00bbf9", "#ff4d6d", "#fee440"],
+        caption: "Can't take my eyes off you."
+      }
+    ];
+
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+    const titleEl = document.getElementById("title");
+    const captionEl = document.getElementById("caption");
+    const autoBtn = document.getElementById("autoBtn");
+
+    let dayIndex = 0;
+    let autoPlay = true;
+    let lastSwitch = performance.now();
+
+    function resize() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    function updateHeader() {
+      const d = DAYS[dayIndex];
+      titleEl.textContent = d.title;
+      captionEl.textContent = d.caption;
+      autoBtn.textContent = `Auto: ${autoPlay ? "ON" : "OFF"}`;
+    }
+
+    function nextDay() {
+      dayIndex = (dayIndex + 1) % DAYS.length;
+      lastSwitch = performance.now();
+      updateHeader();
+    }
+
+    function prevDay() {
+      dayIndex = (dayIndex - 1 + DAYS.length) % DAYS.length;
+      lastSwitch = performance.now();
+      updateHeader();
+    }
+
+    document.getElementById("nextBtn").onclick = nextDay;
+    document.getElementById("prevBtn").onclick = prevDay;
+    autoBtn.onclick = () => {
+      autoPlay = !autoPlay;
+      lastSwitch = performance.now();
+      updateHeader();
+    };
+
+    function drawHeart(w, h, colors, t) {
+      const pulse = 1 + 0.06 * Math.sin(t * 3);
+      const cx = w / 2;
+      const cy = h * 0.44;
+      const scale = Math.min(w, h) * 0.017 * pulse;
+      const chars = ["#", "*", "+", "=", ":", "."];
+
+      ctx.font = "bold 14px Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      const steps = 200;
+      for (let i = 0; i < steps; i++) {
+        const ang = (2 * Math.PI * i) / steps;
+        const x = 16 * Math.pow(Math.sin(ang), 3);
+        const y = -(13 * Math.cos(ang) - 5 * Math.cos(2 * ang) - 2 * Math.cos(3 * ang) - Math.cos(4 * ang));
+        ctx.fillStyle = colors[(i + Math.floor(t * 10)) % colors.length];
+        ctx.fillText(chars[(i + Math.floor(t * 6)) % chars.length], cx + x * scale, cy + y * scale);
+      }
+
+      const baseY = h * 0.82;
+      ctx.font = "12px Consolas, monospace";
+      for (let row = 0; row < 5; row++) {
+        ctx.fillStyle = colors[(row + Math.floor(t * 4)) % colors.length];
+        ctx.fillText("=".repeat(10 + row * 5), cx, baseY + row * 15);
+      }
+    }
+
+    function drawPhrases(w, h, colors, phrases, t) {
+      const cx = w / 2;
+      const cy = h / 2;
+      const rx = w * 0.30;
+      const ry = h * 0.28;
+
+      ctx.font = "bold 14px Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      phrases.forEach((phrase, idx) => {
+        const ang = (2 * Math.PI * idx) / phrases.length + t * 0.25;
+        ctx.fillStyle = colors[(idx + Math.floor(t * 3)) % colors.length];
+        ctx.fillText(phrase, cx + Math.cos(ang) * rx, cy + Math.sin(ang) * ry);
+      });
+
+      ctx.fillStyle = "#ff4d6d";
+      ctx.font = "bold 46px Consolas, monospace";
+      ctx.fillText("♥", cx, cy);
+    }
+
+    function drawLocket(w, h, colors, t) {
+      const cx = w / 2;
+      const cy = h * 0.54;
+
+      // سلسلة العقد
+      ctx.save();
+      ctx.strokeStyle = colors[0];
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      for (let i = -18; i <= 18; i++) {
+        const x = cx + i * (w * 0.015);
+        const y = cy - h * 0.30 + i * i * 0.25;
+        if (i === -18) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      // قلب العقد
+      const scale = Math.min(w, h) * 0.014 + Math.sin(t * 3) * 0.35;
+      ctx.beginPath();
+      for (let i = 0; i <= 360; i += 5) {
+        const rad = (i * Math.PI) / 180;
+        const x = 16 * Math.pow(Math.sin(rad), 3);
+        const y = -(13 * Math.cos(rad) - 5 * Math.cos(2 * rad) - 2 * Math.cos(3 * rad) - Math.cos(4 * rad));
+        if (i === 0) ctx.moveTo(cx + x * scale, cy + y * scale);
+        else ctx.lineTo(cx + x * scale, cy + y * scale);
+      }
+      ctx.closePath();
+      ctx.fillStyle = "#120912";
+      ctx.fill();
+      ctx.strokeStyle = colors[1];
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      ctx.fillStyle = colors[2];
+      ctx.font = "bold 36px Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("♥", cx, cy + 4);
+    }
+
+    function drawMatrix(w, h, colors, t) {
+      const step = 22;
+      const cols = Math.max(1, Math.floor(w / step));
+      const
